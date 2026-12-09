@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+    <title>SmartVault AI</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/app.js" defer></script>
+</head>
+
+<body>
+
+    <header>
+        <h1>SmartVault AI</h1>
+        <p>Intelligent Asset Management Platform</p>
+        <span id="connection">Connecting...</span>
+    </header>
+
+    <main>
+
+        <section class="statistics">
+            <div class="stat-card">
+                <h3>Total Assets</h3>
+                <p id="total-count">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Pending</h3>
+                <p id="pending-count">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Processing</h3>
+                <p id="processing-count">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Completed</h3>
+                <p id="done-count">0</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Failed</h3>
+                <p id="failed-count">0</p>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Upload Asset</h2>
+
+            <p>
+                Supported formats: JPG, PNG, PDF,
+                MP3 and WAV. Maximum size: 20 MB.
+            </p>
+
+            <form id="upload-form">
+                <input
+                    type="file"
+                    id="file-input"
+                    accept=".jpg,.jpeg,.png,.pdf,.mp3,.wav"
+                    required
+                >
+
+                <button id="upload-button" type="submit">
+                    Upload Asset
+                </button>
+            </form>
+
+            <p id="upload-message" role="status"></p>
+        </section>
+
+        <section class="panel">
+            <h2>Asset Library</h2>
+            <p>Automatically refreshed every 2 seconds.</p>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Filename</th>
+                            <th>Media Type</th>
+                            <th>Size</th>
+                            <th>Status</th>
+                            <th>Results</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="asset-table"></tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        SmartVault AI | CIS3100 Final Project
+    </footer>
+
+</body>
+</html>
