@@ -17,5 +17,54 @@ services:
       timeout: 3s
       retries: 20
 
+  app-processor:
+    build:
+      context: ./app-processor
+      dockerfile: Dockerfile
+
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+
+    environment:
+      ENV_MODE: ${ENV_MODE:-local}
+      DB_HOST: postgres-db
+      POSTGRES_DB: ${POSTGRES_DB:?Required}
+      POSTGRES_USER: ${POSTGRES_USER:?Required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+      UPLOAD_DIR: /app/storage/uploads
+
+    volumes:
+      - shared-uploads:/app/storage/uploads:delegated
+
+    shm_size: '2gb'
+
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+
+  ai-worker:
+    build:
+      context: ./ai-worker
+      dockerfile: Dockerfile
+
+    environment:
+      ENV_MODE: ${ENV_MODE:-local}
+      DB_HOST: postgres-db
+      POSTGRES_DB: ${POSTGRES_DB:?Required}
+      POSTGRES_USER: ${POSTGRES_USER:?Required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+
+    volumes:
+      - shared-uploads:/app/storage/uploads:cached
+
+    shm_size: '2gb'
+
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+
+    restart: unless-stopped
+
 volumes:
   postgres-data:
+  shared-uploads:
