@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Cloud credentials
+credentials/
+secrets/
+*service-account*.json
+*credentials*.json
+*keyfile*.json
+
+# Local storage
+uploads/
+storage/
+postgres_data/
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
