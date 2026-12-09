@@ -1,0 +1,82 @@
+import requests
+
+
+def test_health(base_url):
+    response = requests.get(
+        f"{base_url}/health",
+        timeout=10
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "healthy"
+    assert response.json()["database"] == "connected"
+
+
+def test_list_assets(base_url):
+    response = requests.get(
+        f"{base_url}/assets",
+        timeout=10
+    )
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+
+
+def test_dashboard(base_url):
+    response = requests.get(
+        base_url,
+        timeout=10
+    )
+
+    assert response.status_code == 200
+    assert "SmartVault AI" in response.text
+
+
+def test_unsupported_file(base_url):
+    response = requests.post(
+        f"{base_url}/assets/upload",
+        files={
+            "file": (
+                "test.txt",
+                b"unsupported content",
+                "text/plain"
+            )
+        },
+        timeout=10
+    )
+
+    assert response.status_code == 415
+
+
+def test_empty_file(base_url):
+    response = requests.post(
+        f"{base_url}/assets/upload",
+        files={
+            "file": (
+                "empty.png",
+                b"",
+                "image/png"
+            )
+        },
+        timeout=10
+    )
+
+    assert response.status_code == 400
+
+
+def test_oversized_file(base_url):
+    content = b"x" * (20 * 1024 * 1024 + 1)
+
+    response = requests.post(
+        f"{base_url}/assets/upload",
+        files={
+            "file": (
+                "large.png",
+                content,
+                "image/png"
+            )
+        },
+        timeout=30
+    )
+
+    assert response.status_code == 413

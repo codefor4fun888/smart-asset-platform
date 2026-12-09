@@ -4,11 +4,25 @@ from uuid import uuid4
 
 import psycopg
 from psycopg.rows import dict_row
+
 from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="SmartVault AI")
 
-UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "/app/storage/uploads"))
+BASE_DIR = Path(__file__).resolve().parent
+
+app.mount(
+    "/static",
+    StaticFiles(directory=BASE_DIR / "static"),
+    name="static"
+)
+
+UPLOAD_DIR = Path(
+    os.getenv("UPLOAD_DIR", "/app/storage/uploads")
+)
+
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_FILE_SIZE = 20 * 1024 * 1024
@@ -35,6 +49,13 @@ def get_db():
     )
 
 
+@app.get("/", include_in_schema=False)
+def dashboard():
+    return FileResponse(
+        BASE_DIR / "templates" / "index.html"
+    )
+
+
 @app.get("/health")
 def health():
     try:
@@ -56,7 +77,9 @@ def health():
 @app.post("/assets/upload", status_code=202)
 def upload_asset(file: UploadFile = File(...)):
 
-    extension = Path(file.filename or "").suffix.lower()
+    extension = Path(
+        file.filename or ""
+    ).suffix.lower()
 
     if (
         file.content_type not in ALLOWED_TYPES
@@ -68,12 +91,16 @@ def upload_asset(file: UploadFile = File(...)):
         )
 
     asset_id = uuid4()
+
     storage_path = UPLOAD_DIR / f"{asset_id}{extension}"
+
     size = 0
 
     try:
         with storage_path.open("wb") as output:
+
             while chunk := file.file.read(1024 * 1024):
+
                 size += len(chunk)
 
                 if size > MAX_FILE_SIZE:
