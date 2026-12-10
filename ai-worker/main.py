@@ -1,3 +1,4 @@
+
 import os
 import time
 import hashlib
@@ -17,8 +18,20 @@ POLL_INTERVAL = 2
 
 
 def get_db():
+    mode = os.getenv("ENV_MODE", "local")
+
+    if mode == "cloud":
+        instance = os.environ["INSTANCE_CONNECTION_NAME"]
+        host = f"/cloudsql/{instance}"
+
+    elif mode == "local":
+        host = os.environ["DB_HOST"]
+
+    else:
+        raise ValueError(f"Unsupported ENV_MODE: {mode}")
+
     return psycopg.connect(
-        host=os.environ["DB_HOST"],
+        host=host,
         port=5432,
         dbname=os.environ["POSTGRES_DB"],
         user=os.environ["POSTGRES_USER"],
