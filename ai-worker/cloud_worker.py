@@ -64,20 +64,19 @@ def parse_event(payload, expected_bucket):
     }
 
 
+
 def download_and_process(asset, event):
     from main import process_asset
+    from gemini_processor import analyze_asset
 
     client = storage.Client()
-
     bucket = client.bucket(event["bucket"])
-
     blob = bucket.blob(
         event["object_name"],
         generation=event["generation"]
     )
 
     with TemporaryDirectory() as directory:
-
         local_path = Path(directory) / event["object_name"]
 
         blob.download_to_filename(
@@ -91,6 +90,12 @@ def download_and_process(asset, event):
 
         metadata = process_asset(local_asset)
 
+        analysis = analyze_asset(
+            local_path,
+            asset["media_type"]
+        )
+
+        metadata.update(analysis)
         metadata["processing_mode"] = "cloud"
         metadata["gcs_uri"] = event["storage_uri"]
         metadata["generation"] = str(event["generation"])
@@ -155,12 +160,12 @@ def handle_event(event):
                 """
                 UPDATE assets
                 SET status = 'done',
-                    metadata = %s,
+                    metadata = %s, summary = %s,
                     error_message = NULL,
                     updated_at = now()
                 WHERE id = %s
                 """,
-                (Jsonb(metadata), asset_id)
+                (Jsonb(metadata), metadata.get("summary"), asset_id)
             )
 
             logger.info("Cloud asset completed: %s", asset_id)
@@ -182,7 +187,35 @@ def handle_event(event):
 
             return 204
 
-        except Exception:
+        except Exception as error:
+            from google.genai.errors import APIError
+
+            permanent_ai_error = (
+                isinstance(error, ValueError)
+                or (
+                    isinstance(error, APIError)
+                    and error.code in (400, 401, 403, 404, 413, 415, 422)
+                )
+            )
+
+            if permanent_ai_error:
+                logger.warning(
+                    "Permanent AI processing failure for asset %s",
+                    asset_id
+                )
+
+                conn.execute(
+                    """
+                    UPDATE assets
+                    SET status = 'failed',
+                        error_message = %s,
+                        updated_at = now()
+                    WHERE id = %s
+                    """,
+                    ("AI processing failed: invalid input or configuration", asset_id)
+                )
+
+                return 204
             logger.exception(
                 "Cloud processing failed: %s", asset_id
             )
