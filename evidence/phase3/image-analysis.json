@@ -1,0 +1,47 @@
+{
+    "id":  "88e8dab4-7421-4989-93a3-47a72699e58c",
+    "original_name":  "smartvault-shapes.png",
+    "media_type":  "image/png",
+    "size_bytes":  4103,
+    "status":  "done",
+    "metadata":  {
+                     "tags":  [
+                                  "geometric shapes",
+                                  "red square",
+                                  "blue circle",
+                                  "green square",
+                                  "primary colors",
+                                  "minimalism",
+                                  "shapes",
+                                  "graphics",
+                                  "clipart"
+                              ],
+                     "model":  "gemini-3.8-flash",
+                     "sha256":  "063ff66e7b1bad09634881fbcaeeaa73545c8610b234358a4d07bdeddbb50d25",
+                     "gcs_uri":  "gs://fabled-spot-517316-u5-uploads/88e8dab4-7421-4989-93a3-47a72699e58c.png",
+                     "summary":  "An illustration featuring three solid-colored geometric shapes arranged horizontally on a white background.",
+                     "filename":  "smartvault-shapes.png",
+                     "keywords":  [
+                                      "square",
+                                      "circle",
+                                      "red",
+                                      "blue",
+                                      "green",
+                                      "shapes",
+                                      "geometry",
+                                      "simple",
+                                      "graphic"
+                                  ],
+                     "generation":  "1797015358399772",
+                     "media_type":  "image/png",
+                     "size_bytes":  4103,
+                     "description":  "A minimalist graphic depicting three geometric figures aligned in a row across a plain white background. From left to right, there is a solid red square, a solid blue circle in the center, and a solid green square on the right side.",
+                     "transcription":  "",
+                     "processing_mode":  "cloud",
+                     "processing_engine":  "vertex_ai_gemini"
+                 },
+    "summary":  "An illustration featuring three solid-colored geometric shapes arranged horizontally on a white background.",
+    "error_message":  null,
+    "created_at":  "2026-12-11T18:55:55.698728+00:00",
+    "updated_at":  "2026-12-11T18:56:04.500870+00:00"
+}

@@ -1,0 +1,43 @@
+{
+    "id":  "584f34cb-0f67-4779-9f5e-1572e5190184",
+    "original_name":  "smartvault-report.pdf",
+    "media_type":  "application/pdf",
+    "size_bytes":  1787,
+    "status":  "done",
+    "metadata":  {
+                     "tags":  [
+                                  "SmartVault",
+                                  "Quarterly Business Report",
+                                  "Q4 2026",
+                                  "Financial Report",
+                                  "Business Performance"
+                              ],
+                     "model":  "gemini-3.8-flash",
+                     "sha256":  "ef9a58bcfc13b202c7204fca4a6d580adf86310e992855e94218d739bf17d4d2",
+                     "gcs_uri":  "gs://fabled-spot-517316-u5-uploads/584f34cb-0f67-4779-9f5e-1572e5190184.pdf",
+                     "summary":  "SmartVault Q4 2026 Quarterly Business Report detailing revenue, expenses, profit, customer acquisition, and future priorities.",
+                     "filename":  "smartvault-report.pdf",
+                     "keywords":  [
+                                      "SmartVault",
+                                      "Q4 2026",
+                                      "Revenue",
+                                      "Operating expenses",
+                                      "Net profit",
+                                      "customers",
+                                      "cloud optimization",
+                                      "customer retention",
+                                      "artificial intelligence"
+                                  ],
+                     "generation":  "1797015806680269",
+                     "media_type":  "application/pdf",
+                     "size_bytes":  1787,
+                     "description":  "A quarterly business report for SmartVault covering Q4 2026. It highlights financial performance including revenue of $250,000, operating expenses of $180,000, and a net profit of $70,000 (reflecting a 15 percent revenue increase). It also reports the acquisition of 120 new customers and outlines upcoming priorities such as cloud optimization, customer retention, and artificial intelligence.",
+                     "transcription":  "SmartVault Quarterly Business Report\\n\\nQuarter: Q4 2026\\nRevenue: $250,000\\nOperating expenses: $180,000\\nNet profit: $70,000\\nRevenue increased by 15 percent.\\nThe company acquired 120 new customers.\\nNext quarter priorities include cloud optimization,\\ncustomer retention, and artificial intelligence.",
+                     "processing_mode":  "cloud",
+                     "processing_engine":  "vertex_ai_gemini"
+                 },
+    "summary":  "SmartVault Q4 2026 Quarterly Business Report detailing revenue, expenses, profit, customer acquisition, and future priorities.",
+    "error_message":  null,
+    "created_at":  "2026-12-11T19:03:26.514825+00:00",
+    "updated_at":  "2026-12-11T19:03:31.109095+00:00"
+}

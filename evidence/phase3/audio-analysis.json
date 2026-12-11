@@ -1,0 +1,41 @@
+{
+    "id":  "c9c75984-4013-4f5e-8d82-e97e6f5a6634",
+    "original_name":  "smartvault-audio.wav",
+    "media_type":  "audio/wav",
+    "size_bytes":  620382,
+    "status":  "done",
+    "metadata":  {
+                     "tags":  [
+                                  "SmartVault AI",
+                                  "Artificial Intelligence",
+                                  "Google Cloud",
+                                  "Temple University"
+                              ],
+                     "model":  "gemini-3.8-flash",
+                     "sha256":  "f15bf22a91bdf678341dcc7685035e8edcaac9e3874807df9926a896b31fc30e",
+                     "gcs_uri":  "gs://fabled-spot-517316-u5-uploads/c9c75984-4013-4f5e-8d82-e97e6f5a6634.wav",
+                     "summary":  "An introduction to SmartVault AI, a platform developed at Temple University that leverages Google Cloud and AI to process various file formats.",
+                     "filename":  "smartvault-audio.wav",
+                     "keywords":  [
+                                      "SmartVault AI",
+                                      "Google Cloud",
+                                      "artificial intelligence",
+                                      "images",
+                                      "documents",
+                                      "audio files",
+                                      "Eric Hudson",
+                                      "Temple University"
+                                  ],
+                     "generation":  "1797016614169853",
+                     "media_type":  "audio/wav",
+                     "size_bytes":  620382,
+                     "description":  "An introductory statement welcoming users to SmartVault AI. The platform utilizes Google Cloud and artificial intelligence to process documents, images, and audio files. It was developed by Eric Hudson at Temple University.",
+                     "transcription":  "Welcome to SmartVault AI. Our platform uses Google Cloud and artificial intelligence to process images, documents, and audio files. The project was developed by Eric Hudson at Temple University.",
+                     "processing_mode":  "cloud",
+                     "processing_engine":  "vertex_ai_gemini"
+                 },
+    "summary":  "An introduction to SmartVault AI, a platform developed at Temple University that leverages Google Cloud and AI to process various file formats.",
+    "error_message":  null,
+    "created_at":  "2026-12-11T19:16:54.020281+00:00",
+    "updated_at":  "2026-12-11T19:16:58.246391+00:00"
+}

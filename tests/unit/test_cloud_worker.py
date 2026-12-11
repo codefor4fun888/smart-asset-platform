@@ -95,6 +95,7 @@ def test_invalid_event(worker, payload, field, value):
     assert worker.parse_event(payload, BUCKET) is None
 
 
+
 def test_download_and_process(worker, event, monkeypatch):
     client = MagicMock()
     blob = client.bucket.return_value.blob.return_value
@@ -108,7 +109,19 @@ def test_download_and_process(worker, event, monkeypatch):
         worker.storage, "Client", lambda: client
     )
 
-    processor = MagicMock(return_value={"size_bytes": 10})
+    processor = MagicMock(
+        return_value={"size_bytes": 10}
+    )
+
+    analyzer = MagicMock(return_value={
+        "summary": "An example image",
+        "description": "Test image description",
+        "tags": ["test"],
+        "keywords": ["image"],
+        "transcription": "",
+        "model": "mock-gemini",
+        "processing_engine": "vertex_ai_gemini"
+    })
 
     monkeypatch.setitem(
         sys.modules,
@@ -116,17 +129,30 @@ def test_download_and_process(worker, event, monkeypatch):
         SimpleNamespace(process_asset=processor)
     )
 
+    monkeypatch.setitem(
+        sys.modules,
+        "gemini_processor",
+        SimpleNamespace(analyze_asset=analyzer)
+    )
+
     metadata = worker.download_and_process(
-        {"original_name": "test.png"}, event
+        {
+            "original_name": "test.png",
+            "media_type": "image/png"
+        },
+        event
     )
 
     assert metadata["processing_mode"] == "cloud"
     assert metadata["gcs_uri"] == event["storage_uri"]
     assert metadata["generation"] == "123456"
+    assert metadata["summary"] == "An example image"
+    assert metadata["tags"] == ["test"]
+    assert metadata["processing_engine"] == "vertex_ai_gemini"
 
-    client.bucket.assert_called_once_with(BUCKET)
-    blob.download_to_filename.assert_called_once()
     processor.assert_called_once()
+    analyzer.assert_called_once()
+    blob.download_to_filename.assert_called_once()
 
 
 @pytest.mark.parametrize("asset", [
@@ -215,3 +241,60 @@ def test_missing_cloud_object(
     assert worker.handle_event(event) == 204
 
     assert "status = 'failed'" in database.execute.call_args.args[0]
+
+@pytest.mark.parametrize("status_code", [400, 403, 404])
+def test_permanent_ai_error(
+    worker, event, database, monkeypatch, status_code
+):
+    from google.genai.errors import APIError
+
+    prepare_database(database, {"status": "pending"})
+
+    monkeypatch.setattr(
+        worker,
+        "download_and_process",
+        MagicMock(side_effect=APIError(
+            status_code,
+            {"message": "Permanent AI error"}
+        ))
+    )
+
+    assert worker.handle_event(event) == 204
+    assert "status = 'failed'" in database.execute.call_args.args[0]
+
+
+def test_invalid_ai_response(
+    worker, event, database, monkeypatch
+):
+    prepare_database(database, {"status": "pending"})
+
+    monkeypatch.setattr(
+        worker,
+        "download_and_process",
+        MagicMock(side_effect=ValueError(
+            "Invalid AI response"
+        ))
+    )
+
+    assert worker.handle_event(event) == 204
+    assert "status = 'failed'" in database.execute.call_args.args[0]
+
+
+def test_ai_rate_limit_retry(
+    worker, event, database, monkeypatch
+):
+    from google.genai.errors import APIError
+
+    prepare_database(database, {"status": "pending"})
+
+    monkeypatch.setattr(
+        worker,
+        "download_and_process",
+        MagicMock(side_effect=APIError(
+            429,
+            {"message": "Rate limit exceeded"}
+        ))
+    )
+
+    assert worker.handle_event(event) == 503
+    assert "status = 'pending'" in database.execute.call_args.args[0]

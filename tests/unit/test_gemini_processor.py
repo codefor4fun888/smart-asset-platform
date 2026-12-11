@@ -1,0 +1,218 @@
+import importlib.util
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock, call
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def processor():
+    spec = importlib.util.spec_from_file_location(
+        "gemini_processor",
+        ROOT / "ai-worker" / "gemini_processor.py"
+    )
+
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    return module
+
+
+@pytest.fixture
+def valid_response():
+    return {
+        "summary": "Sample asset summary",
+        "description": "Sample asset description",
+        "tags": ["sample", "test"],
+        "keywords": ["asset"],
+        "transcription": ""
+    }
+
+
+@pytest.fixture
+def client(valid_response):
+    mock_client = MagicMock()
+
+    mock_client.models.generate_content.return_value = (
+        SimpleNamespace(text=json.dumps(valid_response))
+    )
+
+    return mock_client
+
+
+@pytest.mark.parametrize("media_type,extension", [
+    ("image/jpeg", ".jpg"),
+    ("image/png", ".png"),
+    ("application/pdf", ".pdf"),
+    ("audio/mpeg", ".mp3"),
+    ("audio/wav", ".wav"),
+    ("audio/x-wav", ".wav")
+])
+def test_supported_media(
+    processor, client, tmp_path, media_type, extension
+):
+    path = tmp_path / f"sample{extension}"
+    path.write_bytes(b"mock media content")
+
+    result = processor.analyze_asset(
+        path, media_type, client=client
+    )
+
+    assert result["summary"] == "Sample asset summary"
+    assert result["model"] == processor.MODEL_NAME
+    assert result["processing_engine"] == "vertex_ai_gemini"
+
+    client.models.generate_content.assert_called_once()
+
+    arguments = (
+        client.models.generate_content.call_args.kwargs
+    )
+
+    assert arguments["model"] == processor.MODEL_NAME
+    assert arguments["config"].response_mime_type == (
+        "application/json"
+    )
+
+
+def test_unsupported_media(processor, client, tmp_path):
+    path = tmp_path / "sample.exe"
+    path.write_bytes(b"unsupported")
+
+    with pytest.raises(ValueError, match="Unsupported"):
+        processor.analyze_asset(
+            path,
+            "application/octet-stream",
+            client=client
+        )
+
+    client.models.generate_content.assert_not_called()
+
+
+def test_missing_file(processor, client, tmp_path):
+    with pytest.raises(FileNotFoundError):
+        processor.analyze_asset(
+            tmp_path / "missing.png",
+            "image/png",
+            client=client
+        )
+
+
+@pytest.mark.parametrize("field,value", [
+    ("summary", 123),
+    ("description", None),
+    ("transcription", False),
+    ("tags", "invalid"),
+    ("keywords", [123])
+])
+def test_invalid_response(
+    processor, valid_response, field, value
+):
+    valid_response[field] = value
+
+    with pytest.raises(ValueError):
+        processor.validate_response(valid_response)
+
+
+def test_empty_response(processor, client, tmp_path):
+    path = tmp_path / "sample.png"
+    path.write_bytes(b"mock image")
+
+    client.models.generate_content.return_value = (
+        SimpleNamespace(text="")
+    )
+
+    with pytest.raises(ValueError, match="empty response"):
+        processor.analyze_asset(
+            path, "image/png", client=client
+        )
+
+
+def test_malformed_json(processor, client, tmp_path):
+    path = tmp_path / "sample.png"
+    path.write_bytes(b"mock image")
+
+    client.models.generate_content.return_value = (
+        SimpleNamespace(text="invalid json")
+    )
+
+    with pytest.raises(json.JSONDecodeError):
+        processor.analyze_asset(
+            path, "image/png", client=client
+        )
+
+
+def test_retry_after_rate_limit(
+    processor, client, monkeypatch
+):
+    sleep = MagicMock()
+
+    monkeypatch.setattr(processor.time, "sleep", sleep)
+    monkeypatch.setattr(
+        processor.random, "random", lambda: 0
+    )
+
+    successful_response = SimpleNamespace(text="success")
+
+    client.models.generate_content.side_effect = [
+        processor.errors.APIError(
+            429, {"message": "Rate limit"}
+        ),
+        processor.errors.APIError(
+            429, {"message": "Rate limit"}
+        ),
+        successful_response
+    ]
+
+    result = processor.generate_with_retry(
+        client, [], None
+    )
+
+    assert result == successful_response
+    assert client.models.generate_content.call_count == 3
+
+    assert sleep.call_args_list == [
+        call(1),
+        call(2)
+    ]
+
+
+def test_retry_limit_exhausted(
+    processor, client, monkeypatch
+):
+    sleep = MagicMock()
+    monkeypatch.setattr(processor.time, "sleep", sleep)
+
+    client.models.generate_content.side_effect = (
+        processor.errors.APIError(
+            429, {"message": "Rate limit"}
+        )
+    )
+
+    with pytest.raises(processor.errors.APIError):
+        processor.generate_with_retry(client, [], None)
+
+    assert client.models.generate_content.call_count == 3
+    assert sleep.call_count == 2
+
+
+def test_non_retryable_error(
+    processor, client, monkeypatch
+):
+    sleep = MagicMock()
+    monkeypatch.setattr(processor.time, "sleep", sleep)
+
+    client.models.generate_content.side_effect = (
+        processor.errors.APIError(
+            403, {"message": "Permission denied"}
+        )
+    )
+
+    with pytest.raises(processor.errors.APIError):
+        processor.generate_with_retry(client, [], None)
+
+    assert client.models.generate_content.call_count == 1
+    sleep.assert_not_called()
