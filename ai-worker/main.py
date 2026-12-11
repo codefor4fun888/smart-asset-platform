@@ -160,4 +160,22 @@ def run_worker():
 
 
 if __name__ == "__main__":
-    run_worker()
+
+    mode = os.getenv("ENV_MODE", "local")
+
+    if mode == "local":
+        run_worker()
+
+    elif mode == "cloud":
+        import uvicorn
+
+        uvicorn.run(
+            "cloud_worker:app",
+            host="0.0.0.0",
+            port=int(os.getenv("PORT", "8080"))
+        )
+
+    else:
+        raise ValueError(
+            f"Unsupported ENV_MODE: {mode}"
+        )
