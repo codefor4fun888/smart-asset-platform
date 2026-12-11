@@ -1,0 +1,217 @@
+
+import importlib.util
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+from uuid import UUID
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+ASSET_ID = UUID("12345678-1234-1234-1234-123456789abc")
+BUCKET = "smartvault-test-bucket"
+OBJECT_NAME = f"{ASSET_ID}.png"
+
+
+@pytest.fixture
+def worker():
+    spec = importlib.util.spec_from_file_location(
+        "cloud_worker",
+        ROOT / "ai-worker" / "cloud_worker.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def payload():
+    return {
+        "message": {
+            "attributes": {
+                "eventType": "OBJECT_FINALIZE",
+                "bucketId": BUCKET,
+                "objectId": OBJECT_NAME,
+                "objectGeneration": "123456"
+            }
+        }
+    }
+
+
+@pytest.fixture
+def event(worker, payload):
+    return worker.parse_event(payload, BUCKET)
+
+
+@pytest.fixture
+def database(monkeypatch):
+    connection = MagicMock()
+    get_db = MagicMock()
+    get_db.return_value.__enter__.return_value = connection
+
+    monkeypatch.setitem(
+        sys.modules,
+        "main",
+        SimpleNamespace(get_db=get_db)
+    )
+    return connection
+
+
+def prepare_database(connection, asset):
+    lock_result = MagicMock()
+    lock_result.fetchone.return_value = {"acquired": True}
+
+    asset_result = MagicMock()
+    asset_result.fetchone.return_value = asset
+
+    connection.execute.side_effect = [
+        lock_result,
+        asset_result,
+        MagicMock(),
+        MagicMock()
+    ]
+
+
+def test_valid_event(worker, payload):
+    result = worker.parse_event(payload, BUCKET)
+
+    assert result["asset_id"] == ASSET_ID
+    assert result["bucket"] == BUCKET
+    assert result["object_name"] == OBJECT_NAME
+    assert result["generation"] == 123456
+    assert result["storage_uri"] == f"gs://{BUCKET}/{OBJECT_NAME}"
+
+
+@pytest.mark.parametrize("field,value", [
+    ("eventType", "OBJECT_DELETE"),
+    ("bucketId", "wrong-bucket"),
+    ("objectId", "invalid-file.png"),
+    ("objectId", f"{ASSET_ID}.exe"),
+    ("objectGeneration", "0")
+])
+def test_invalid_event(worker, payload, field, value):
+    payload["message"]["attributes"][field] = value
+    assert worker.parse_event(payload, BUCKET) is None
+
+
+def test_download_and_process(worker, event, monkeypatch):
+    client = MagicMock()
+    blob = client.bucket.return_value.blob.return_value
+
+    def download(filename, **kwargs):
+        Path(filename).write_bytes(b"test media")
+
+    blob.download_to_filename.side_effect = download
+
+    monkeypatch.setattr(
+        worker.storage, "Client", lambda: client
+    )
+
+    processor = MagicMock(return_value={"size_bytes": 10})
+
+    monkeypatch.setitem(
+        sys.modules,
+        "main",
+        SimpleNamespace(process_asset=processor)
+    )
+
+    metadata = worker.download_and_process(
+        {"original_name": "test.png"}, event
+    )
+
+    assert metadata["processing_mode"] == "cloud"
+    assert metadata["gcs_uri"] == event["storage_uri"]
+    assert metadata["generation"] == "123456"
+
+    client.bucket.assert_called_once_with(BUCKET)
+    blob.download_to_filename.assert_called_once()
+    processor.assert_called_once()
+
+
+@pytest.mark.parametrize("asset", [
+    None,
+    {"status": "done"},
+    {"status": "failed"}
+])
+def test_ignore_unknown_or_finished_asset(
+    worker, event, database, monkeypatch, asset
+):
+    prepare_database(database, asset)
+
+    processor = MagicMock()
+
+    monkeypatch.setattr(
+        worker, "download_and_process", processor
+    )
+
+    assert worker.handle_event(event) == 204
+    processor.assert_not_called()
+
+
+def test_duplicate_event_busy(
+    worker, event, database, monkeypatch
+):
+    database.execute.return_value.fetchone.return_value = {
+        "acquired": False
+    }
+
+    processor = MagicMock()
+
+    monkeypatch.setattr(
+        worker, "download_and_process", processor
+    )
+
+    assert worker.handle_event(event) == 503
+    processor.assert_not_called()
+
+
+def test_successful_processing(
+    worker, event, database, monkeypatch
+):
+    prepare_database(database, {"status": "pending"})
+
+    processor = MagicMock(
+        return_value={"processing_mode": "cloud"}
+    )
+
+    monkeypatch.setattr(
+        worker, "download_and_process", processor
+    )
+
+    assert worker.handle_event(event) == 204
+    processor.assert_called_once()
+
+    assert "status = 'done'" in database.execute.call_args.args[0]
+
+
+def test_retry_on_processing_error(
+    worker, event, database, monkeypatch
+):
+    prepare_database(database, {"status": "pending"})
+
+    monkeypatch.setattr(
+        worker,
+        "download_and_process",
+        MagicMock(side_effect=RuntimeError("Temporary error"))
+    )
+
+    assert worker.handle_event(event) == 503
+
+    assert "status = 'pending'" in database.execute.call_args.args[0]
+
+
+def test_missing_cloud_object(
+    worker, event, database, monkeypatch
+):
+    prepare_database(database, {"status": "pending"})
+
+    monkeypatch.setattr(
+        worker,
+        "download_and_process",
+        MagicMock(side_effect=worker.NotFound("Object missing"))
+    )
+
+    assert worker.handle_event(event) == 204
+
+    assert "status = 'failed'" in database.execute.call_args.args[0]
