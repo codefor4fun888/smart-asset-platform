@@ -7,6 +7,7 @@
     <title>SmartVault AI</title>
     <link rel="stylesheet" href="/static/style.css">
     <script src="/static/app.js" defer></script>
+<link rel="stylesheet" href="/static/search.css">
 </head>
 
 <body>
@@ -96,6 +97,63 @@
     <footer>
         SmartVault AI | CIS3100 Final Project
     </footer>
+
+
+<section id="sv-search-panel">
+    <h2>Intelligent Asset Search</h2>
+
+    <p class="sv-search-description">
+        Find images, documents and audio by meaning.
+    </p>
+
+    <div class="sv-search-controls">
+
+        <select id="sv-search-mode"
+                aria-label="Search mode">
+
+            <option value="text">
+                Semantic Text Search
+            </option>
+
+            <option value="multimodal">
+                Multimodal Search
+            </option>
+
+            <option value="image">
+                Search by Image
+            </option>
+
+        </select>
+
+        <input
+            id="sv-search-query"
+            type="text"
+            maxlength="500"
+            aria-label="Search query"
+            placeholder="Find documents about revenue..."
+        >
+
+        <input
+            id="sv-search-image"
+            type="file"
+            accept="image/png,image/jpeg"
+            aria-label="Search image"
+            hidden
+        >
+
+        <button id="sv-search-button" type="button">
+            Search
+        </button>
+
+    </div>
+
+    <p id="sv-search-status" role="status"></p>
+
+    <div id="sv-search-results"></div>
+
+</section>
+
+<script src="/static/search.js" defer></script>
 
 </body>
 </html>

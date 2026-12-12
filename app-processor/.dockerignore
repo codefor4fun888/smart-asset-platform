@@ -10,3 +10,14 @@ __pycache__
 credentials.json
 *service-account*.json
 storage/
+
+# Additional security exclusions
+venv/
+tests/
+evidence/
+credentials/
+secrets/
+uploads/
+*.p12
+*.pfx
+*.json

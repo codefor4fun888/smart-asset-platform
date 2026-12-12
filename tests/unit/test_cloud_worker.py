@@ -135,6 +135,17 @@ def test_download_and_process(worker, event, monkeypatch):
         SimpleNamespace(analyze_asset=analyzer)
     )
 
+    embedder = MagicMock(return_value={
+        "text_embedding": [0.1] * 768,
+        "multimodal_embedding": [0.2] * 1408
+    })
+
+    monkeypatch.setitem(
+        sys.modules,
+        "embedding_processor",
+        SimpleNamespace(generate_asset_embeddings=embedder)
+    )
+
     metadata = worker.download_and_process(
         {
             "original_name": "test.png",
@@ -152,6 +163,9 @@ def test_download_and_process(worker, event, monkeypatch):
 
     processor.assert_called_once()
     analyzer.assert_called_once()
+    embedder.assert_called_once()
+    assert len(metadata["text_embedding"]) == 768
+    assert len(metadata["multimodal_embedding"]) == 1408
     blob.download_to_filename.assert_called_once()
 
 
@@ -198,7 +212,12 @@ def test_successful_processing(
     prepare_database(database, {"status": "pending"})
 
     processor = MagicMock(
-        return_value={"processing_mode": "cloud"}
+        return_value={
+        "processing_mode": "cloud",
+        "summary": "Test summary",
+        "text_embedding": [0.1] * 768,
+        "multimodal_embedding": [0.2] * 1408
+    }
     )
 
     monkeypatch.setattr(
@@ -298,3 +317,69 @@ def test_ai_rate_limit_retry(
 
     assert worker.handle_event(event) == 503
     assert "status = 'pending'" in database.execute.call_args.args[0]
+
+
+@pytest.fixture(autouse=True)
+def embedding_module_path(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "ai-worker"))
+def test_vector_database_parameters(
+    worker, event, database, monkeypatch
+):
+    import json
+
+    prepare_database(database, {"status": "pending"})
+
+    monkeypatch.setattr(
+        worker,
+        "download_and_process",
+        MagicMock(return_value={
+            "summary": "Financial report",
+            "text_embedding": [0.1] * 768,
+            "multimodal_embedding": [0.2] * 1408
+        })
+    )
+
+    assert worker.handle_event(event) == 204
+
+    sql, parameters = database.execute.call_args.args
+
+    assert "text_embedding = %s::vector" in sql
+    assert "multimodal_embedding = %s::vector" in sql
+
+    assert len(parameters) == 5
+    assert parameters[1] == "Financial report"
+    assert len(json.loads(parameters[2])) == 768
+    assert len(json.loads(parameters[3])) == 1408
+
+    assert "text_embedding" not in parameters[0].obj
+    assert "multimodal_embedding" not in parameters[0].obj
+
+
+@pytest.mark.parametrize("status_code,expected", [
+    (403, 204),
+    (429, 503)
+])
+def test_embedding_api_error(
+    worker, event, database, monkeypatch,
+    status_code, expected
+):
+    from embedding_processor import EmbeddingAPIError
+
+    prepare_database(database, {"status": "pending"})
+
+    monkeypatch.setattr(
+        worker,
+        "download_and_process",
+        MagicMock(
+            side_effect=EmbeddingAPIError(status_code)
+        )
+    )
+
+    assert worker.handle_event(event) == expected
+
+    sql = database.execute.call_args.args[0]
+
+    if status_code == 403:
+        assert "status = 'failed'" in sql
+    else:
+        assert "status = 'pending'" in sql

@@ -284,3 +284,11 @@ def list_assets():
         ).fetchall()
 
     return assets
+
+from search_api import create_search_router
+
+app.include_router(create_search_router(get_db))
+
+from search_api import create_image_search_router
+
+app.include_router(create_image_search_router(get_db))
