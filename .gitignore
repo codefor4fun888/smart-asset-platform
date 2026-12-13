@@ -33,3 +33,8 @@ postgres_data/
 # Operating system
 .DS_Store
 Thumbs.db
+# Additional security exclusions
+*.pem
+*.key
+*.p12
+*.pfx

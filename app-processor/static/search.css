@@ -1,0 +1,66 @@
+#sv-search-panel {
+    background: #111827;
+    color: #f1f5f9;
+    border-color: #334155;
+}
+
+.sv-search-description {
+    color: #cbd5e1;
+}
+
+#sv-search-panel [hidden] {
+    display: none !important;
+}
+
+#sv-search-status {
+    margin: 18px 0;
+    color: #cbd5e1;
+}
+
+#sv-search-results {
+    display: grid;
+    gap: 14px;
+}
+
+.sv-result-card {
+    padding: 18px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+}
+
+.sv-result-card h3 {
+    margin: 0 0 6px;
+    font-size: 17px;
+    color: #f1f5f9;
+}
+
+.sv-media-type {
+    color: #cbd5e1;
+    font-size: 12px;
+}
+
+.sv-score {
+    display: inline-block;
+    padding: 6px 10px;
+    background: #064e3b;
+    color: #6ee7b7;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.sv-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.sv-tags span {
+    padding: 4px 10px;
+    background: #334155;
+    border-radius: 20px;
+    color: #cbd5e1;
+    font-size: 12px;
+}

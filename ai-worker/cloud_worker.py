@@ -68,6 +68,7 @@ def parse_event(payload, expected_bucket):
 def download_and_process(asset, event):
     from main import process_asset
     from gemini_processor import analyze_asset
+    from embedding_processor import generate_asset_embeddings
 
     client = storage.Client()
     bucket = client.bucket(event["bucket"])
@@ -96,6 +97,14 @@ def download_and_process(asset, event):
         )
 
         metadata.update(analysis)
+
+        vectors = generate_asset_embeddings(
+            local_path,
+            asset["media_type"],
+            metadata
+        )
+
+        metadata.update(vectors)
         metadata["processing_mode"] = "cloud"
         metadata["gcs_uri"] = event["storage_uri"]
         metadata["generation"] = str(event["generation"])
@@ -155,17 +164,25 @@ def handle_event(event):
 
         try:
             metadata = download_and_process(asset, event)
+            text_vector = metadata.pop("text_embedding")
+            multimodal_vector = metadata.pop("multimodal_embedding")
 
             conn.execute(
                 """
                 UPDATE assets
                 SET status = 'done',
                     metadata = %s, summary = %s,
+                    text_embedding = %s::vector,
+                    multimodal_embedding = %s::vector,
                     error_message = NULL,
                     updated_at = now()
                 WHERE id = %s
                 """,
-                (Jsonb(metadata), metadata.get("summary"), asset_id)
+                (Jsonb(metadata),
+                    metadata.get("summary"),
+                    str(text_vector),
+                    str(multimodal_vector),
+                    asset_id)
             )
 
             logger.info("Cloud asset completed: %s", asset_id)
@@ -189,8 +206,16 @@ def handle_event(event):
 
         except Exception as error:
             from google.genai.errors import APIError
+            from embedding_processor import EmbeddingAPIError
 
             permanent_ai_error = (
+                (
+                    isinstance(error, EmbeddingAPIError)
+                    and error.status_code in (
+                        400, 401, 403, 404, 413, 415, 422
+                    )
+                )
+                or
                 isinstance(error, ValueError)
                 or (
                     isinstance(error, APIError)

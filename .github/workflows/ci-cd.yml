@@ -1,0 +1,149 @@
+
+name: SmartVault AI CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  PROJECT_ID: fabled-spot-517316-u5
+  REGION: us-central1
+  IMAGE_BASE: us-central1-docker.pkg.dev/fabled-spot-517316-u5/smartvault-repo
+
+jobs:
+  test:
+    name: Automated Regression Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      POSTGRES_DB: smartvault
+      POSTGRES_USER: asset_app
+      ENV_MODE: local
+      APP_PORT: "8000"
+      TEST_BASE_URL: http://127.0.0.1:8000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Configure Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r tests/requirements.txt
+
+      - name: Generate temporary database password
+        run: |
+          PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$PASSWORD"
+          echo "POSTGRES_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build and start local services
+        run: |
+          docker compose up -d --build --wait --wait-timeout 180
+          docker compose ps
+
+      - name: Verify database initialization
+        run: |
+          docker compose exec -T postgres-db \
+            psql -U asset_app -d smartvault \
+            -c "SELECT COUNT(*) FROM assets;"
+
+      - name: Run automated tests
+        run: python -m pytest
+
+      - name: Stop isolated test environment
+        if: always()
+        run: docker compose down --volumes
+
+  deploy:
+    name: Build and Deploy to Google Cloud
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      id-token: write
+
+    concurrency:
+      group: smartvault-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build application image
+        run: |
+          docker build \
+            -t "$IMAGE_BASE/app-processor:$GITHUB_SHA" \
+            ./app-processor
+
+      - name: Build worker image
+        run: |
+          docker build \
+            -t "$IMAGE_BASE/ai-worker:$GITHUB_SHA" \
+            ./ai-worker
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Configure Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+
+      - name: Configure Artifact Registry authentication
+        run: |
+          gcloud auth configure-docker \
+            "$REGION-docker.pkg.dev" --quiet
+
+      - name: Push container images
+        run: |
+          docker push "$IMAGE_BASE/app-processor:$GITHUB_SHA"
+          docker push "$IMAGE_BASE/ai-worker:$GITHUB_SHA"
+
+      - name: Deploy AI worker
+        run: |
+          gcloud run services update ai-worker \
+            --image="$IMAGE_BASE/ai-worker:$GITHUB_SHA" \
+            --region="$REGION" \
+            --project="$PROJECT_ID" \
+            --quiet
+
+      - name: Deploy application
+        run: |
+          gcloud run services update app-processor \
+            --image="$IMAGE_BASE/app-processor:$GITHUB_SHA" \
+            --region="$REGION" \
+            --project="$PROJECT_ID" \
+            --quiet
+
+      - name: Verify deployed revisions
+        run: |
+          for SERVICE in app-processor ai-worker; do
+            echo "Service: $SERVICE"
+            gcloud run services describe "$SERVICE" \
+              --region="$REGION" \
+              --project="$PROJECT_ID" \
+              --format="yaml(status.url,status.latestReadyRevisionName,status.traffic)"
+          done
