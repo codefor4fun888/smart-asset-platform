@@ -86,7 +86,7 @@ async function performSearch() {
             const formData = new FormData();
             formData.append("file", file);
 
-            response = await fetch("/assets/search/image", {
+            response = await window.svFetch("/assets/search/image", {
                 method: "POST",
                 body: formData
             });
@@ -98,7 +98,7 @@ async function performSearch() {
                 throw new Error("Please enter a search query.");
             }
 
-            response = await fetch("/assets/search", {
+            response = await window.svFetch("/assets/search", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"

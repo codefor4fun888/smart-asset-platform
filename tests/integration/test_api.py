@@ -12,8 +12,8 @@ def test_health(base_url):
     assert response.json()["database"] == "connected"
 
 
-def test_list_assets(base_url):
-    response = requests.get(
+def test_list_assets(base_url, auth_client):
+    response = auth_client.get(
         f"{base_url}/assets",
         timeout=10
     )
@@ -32,8 +32,8 @@ def test_dashboard(base_url):
     assert "SmartVault AI" in response.text
 
 
-def test_unsupported_file(base_url):
-    response = requests.post(
+def test_unsupported_file(base_url, auth_client):
+    response = auth_client.post(
         f"{base_url}/assets/upload",
         files={
             "file": (
@@ -48,8 +48,8 @@ def test_unsupported_file(base_url):
     assert response.status_code == 415
 
 
-def test_empty_file(base_url):
-    response = requests.post(
+def test_empty_file(base_url, auth_client):
+    response = auth_client.post(
         f"{base_url}/assets/upload",
         files={
             "file": (
@@ -64,10 +64,10 @@ def test_empty_file(base_url):
     assert response.status_code == 400
 
 
-def test_oversized_file(base_url):
+def test_oversized_file(base_url, auth_client):
     content = b"x" * (20 * 1024 * 1024 + 1)
 
-    response = requests.post(
+    response = auth_client.post(
         f"{base_url}/assets/upload",
         files={
             "file": (
@@ -80,3 +80,9 @@ def test_oversized_file(base_url):
     )
 
     assert response.status_code == 413
+
+def test_anonymous_media_denied(base_url,sample_image):
+    assert requests.get(base_url+'/assets',timeout=10).status_code==401
+    assert requests.post(base_url+'/assets/upload',files={'file':('sample.png',sample_image,'image/png')},timeout=10).status_code==401
+    assert requests.post(base_url+'/assets/search',json={'query':'test'},timeout=10).status_code==401
+    assert requests.post(base_url+'/assets/search/image',files={'file':('sample.png',sample_image,'image/png')},timeout=10).status_code==401

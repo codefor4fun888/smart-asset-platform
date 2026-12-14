@@ -1,0 +1,5 @@
+# Apply only with the isolated local authentication test project.
+services:
+  app-processor:
+    environment:
+      AUTH_TOTP_ENCRYPTION_KEY: ${AUTH_TOTP_ENCRYPTION_KEY:?Required for isolated TOTP test}

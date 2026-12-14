@@ -5,11 +5,11 @@ from uuid import uuid4
 import requests
 
 
-def test_complete_pipeline(base_url, sample_image):
+def test_complete_pipeline(base_url, sample_image, auth_client):
 
     filename = f"test-{uuid4()}.png"
 
-    response = requests.post(
+    response = auth_client.post(
         f"{base_url}/assets/upload",
         files={
             "file": (
@@ -33,7 +33,7 @@ def test_complete_pipeline(base_url, sample_image):
 
     while time.monotonic() < deadline:
 
-        response = requests.get(
+        response = auth_client.get(
             f"{base_url}/assets",
             timeout=5
         )

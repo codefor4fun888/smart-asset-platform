@@ -1,0 +1,7 @@
+# Local isolated test override only. Never use for cloud deployment.
+services:
+  app-processor:
+    environment:
+      ENV_MODE: local
+      AUTH_MAIL_MODE: simulation
+      AUTH_ALLOWED_DOMAINS: temple.edu

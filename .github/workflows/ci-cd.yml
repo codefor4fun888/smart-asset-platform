@@ -49,10 +49,13 @@ jobs:
           PASSWORD=$(openssl rand -hex 24)
           echo "::add-mask::$PASSWORD"
           echo "POSTGRES_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+          KEY=$(python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+          echo "::add-mask::$KEY"
+          echo "AUTH_TOTP_ENCRYPTION_KEY=$KEY" >> "$GITHUB_ENV"
 
       - name: Build and start local services
         run: |
-          docker compose up -d --build --wait --wait-timeout 180
+          docker compose -f docker-compose.yml -f tools/auth-registration-test.compose.yml -f tools/auth-login-test.compose.yml up -d --build --wait --wait-timeout 180
           docker compose ps
 
       - name: Verify database initialization
@@ -66,7 +69,7 @@ jobs:
 
       - name: Stop isolated test environment
         if: always()
-        run: docker compose down --volumes
+        run: docker compose -f docker-compose.yml -f tools/auth-registration-test.compose.yml -f tools/auth-login-test.compose.yml down --volumes
 
   deploy:
     name: Build and Deploy to Google Cloud
@@ -131,11 +134,16 @@ jobs:
             --quiet
 
       - name: Deploy application
+        env:
+          SMTP_SENDER: ${{ vars.SMTP_SENDER }}
         run: |
+          : "${SMTP_SENDER:?Configure repository variable SMTP_SENDER}"
           gcloud run services update app-processor \
             --image="$IMAGE_BASE/app-processor:$GITHUB_SHA" \
             --region="$REGION" \
             --project="$PROJECT_ID" \
+            --update-env-vars="ENV_MODE=cloud,AUTH_MAIL_MODE=smtp,AUTH_ALLOWED_DOMAINS=temple.edu,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587,SMTP_USER=$SMTP_SENDER,SMTP_FROM=$SMTP_SENDER" \
+            --update-secrets="SMTP_PASSWORD=smartvault-smtp-password:1,AUTH_TOTP_ENCRYPTION_KEY=smartvault-totp-key:1" \
             --quiet
 
       - name: Verify deployed revisions

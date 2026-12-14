@@ -1,0 +1,11 @@
+services:
+  app-processor:
+    environment:
+      ENV_MODE: local
+      AUTH_MAIL_MODE: smtp
+      AUTH_ALLOWED_DOMAINS: temple.edu
+      SMTP_HOST: ${SMTP_HOST:?Required}
+      SMTP_PORT: ${SMTP_PORT:?Required}
+      SMTP_USER: ${SMTP_USER:?Required}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?Required}
+      SMTP_FROM: ${SMTP_FROM:?Required}

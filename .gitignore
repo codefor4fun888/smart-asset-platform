@@ -38,3 +38,8 @@ Thumbs.db
 *.key
 *.p12
 *.pfx
+
+# Database backups and private grading evidence
+*.dump
+*.backup
+/evidence/
