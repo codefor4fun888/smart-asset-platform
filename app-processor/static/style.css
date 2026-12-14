@@ -87,3 +87,8 @@ summary {
     border-radius: 6px;
 }
 
+
+.sv-media-dialog { width: min(92vw, 760px); max-height: 90vh; overflow: auto; border: 1px solid #d1d5db; border-radius: 12px; padding: 1.25rem; background: white; color: #172033; }
+.sv-media-dialog::backdrop { background: rgba(15, 23, 42, .75); }
+#media-body img, #media-body video { display: block; max-width: 100%; max-height: 65vh; margin: auto; object-fit: contain; }
+#media-body audio { display: block; width: 100%; }

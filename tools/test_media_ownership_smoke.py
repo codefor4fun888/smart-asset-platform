@@ -1,9 +1,18 @@
-"""Run against the isolated local port 8001, with worker running."""
+"""Run against an isolated local test port, with worker running."""
 import base64
 import time
 import secrets
 import requests
-from test_admin_smoke import create_account, BASE, expect, post
+import os
+from urllib.parse import urlparse
+import test_admin_smoke as admin_smoke
+from test_admin_smoke import create_account, expect, post
+
+BASE = os.getenv('TEST_BASE_URL', 'http://127.0.0.1:8001').rstrip('/')
+parsed = urlparse(BASE)
+if parsed.scheme != 'http' or parsed.hostname not in ('127.0.0.1', 'localhost') or parsed.port not in (8001,8004) or parsed.path or parsed.query or parsed.fragment or parsed.username:
+    raise SystemExit('Use isolated local port 8001 or 8004 only')
+admin_smoke.BASE = BASE
 
 PNG=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=')
 
@@ -30,6 +39,14 @@ def main():
             assert rows[0]['status']!='failed' and time.monotonic()<until,'Worker processing failed or timed out'
             time.sleep(1)
         print('PASS: Owner sees only own completed asset; other owner excluded',flush=True)
+        own_url=BASE+'/assets/'+own+'/content'
+        other_url=BASE+'/assets/'+other+'/content'
+        r=client.get(own_url,timeout=15); assert r.status_code==200 and r.content==PNG
+        assert client.head(own_url,timeout=15).status_code==200
+        assert client.get(other_url,timeout=15).status_code==404
+        assert client.head(other_url,timeout=15).status_code==404
+        assert requests.get(own_url,timeout=15).status_code==401
+        print('PASS: Content GET/HEAD owner isolation and anonymous denial',flush=True)
     expect(post(a,'/auth/logout',h=ah),200,'Owner A logout')
     expect(a.get(BASE+'/assets',timeout=15),401,'Logged-out list denied')
     expect(post(b,'/auth/logout',h=bh),200,'Owner B logout')

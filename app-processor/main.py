@@ -328,3 +328,6 @@ app.include_router(create_reset_router(get_db))
 from auth_admin import create_admin_router
 app.include_router(create_admin_router(get_db))
 app.include_router(create_pages_router(get_db, BASE_DIR))
+
+from media_content import create_content_router
+app.include_router(create_content_router(get_db, media_user))

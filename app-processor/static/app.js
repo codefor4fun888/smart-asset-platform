@@ -92,6 +92,8 @@ function renderAssets(assets) {
 
         details.append(label, metadata);
         resultsCell.appendChild(details);
+        const mediaButton = window.svMediaButton(asset);
+        if (mediaButton) resultsCell.appendChild(mediaButton);
     }
 }
 
