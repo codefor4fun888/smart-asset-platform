@@ -169,8 +169,10 @@ def test_download_and_process(worker, event, monkeypatch, media_type):
     embedder.assert_called_once()
     if media_type == "video/mp4":
         assert embedder.call_args.kwargs["video_uri"] == event["storage_uri"]
+        assert analyzer.call_args.kwargs["video_uri"] == event["storage_uri"]
     else:
         assert not embedder.call_args.kwargs
+        assert not analyzer.call_args.kwargs
     assert len(metadata["text_embedding"]) == 768
     assert len(metadata["multimodal_embedding"]) == 1408
     blob.download_to_filename.assert_called_once()
@@ -394,3 +396,14 @@ def test_embedding_api_error(
 def test_valid_video_event(worker, payload):
     payload["message"]["attributes"]["objectId"] = f"{ASSET_ID}.mp4"
     assert worker.parse_event(payload, BUCKET)["asset_id"] == ASSET_ID
+
+
+def test_permanent_error_logs_safe_details(worker, event, database, monkeypatch, caplog):
+    from embedding_processor import EmbeddingAPIError
+    prepare_database(database, {"status": "pending"})
+    error = EmbeddingAPIError(403)
+    error.args = ("PRIVATE_CONTENT_SENTINEL",)
+    monkeypatch.setattr(worker, "download_and_process", MagicMock(side_effect=error))
+    assert worker.handle_event(event) == 204
+    assert "type=EmbeddingAPIError http_status=403" in caplog.text
+    assert "PRIVATE_CONTENT_SENTINEL" not in caplog.text

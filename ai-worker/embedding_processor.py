@@ -69,6 +69,7 @@ def predict(model, payload, session=None):
                 response.status_code not in RETRYABLE_CODES
                 or attempt == MAX_ATTEMPTS - 1
             ):
+                logger.warning("Embedding request failed model=%s http_status=%s", model, response.status_code)
                 raise EmbeddingAPIError(response.status_code)
 
             delay = min(2 ** attempt, 30) + random.random()
@@ -245,11 +246,13 @@ def generate_asset_embeddings(
 ):
     asset_text = build_asset_text(metadata)
 
+    logger.info("AI stage=text_embedding")
     text_vector = embed_text(
         asset_text,
         session=session
     )
 
+    logger.info("AI stage=multimodal_embedding media_type=%s", media_type)
     if media_type in {"image/jpeg", "image/png"}:
         multimodal_vector = embed_image(
             file_path,
