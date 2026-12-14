@@ -7,7 +7,9 @@ from uuid import uuid4
 import psycopg
 from psycopg.rows import dict_row
 
-from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi import FastAPI, File, UploadFile, HTTPException, Depends, Request
+from auth_pages import create_pages_router, dashboard_response
+from auth_media import create_media_dependency
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -64,12 +66,16 @@ def get_db():
     )
 
 
+media_user = create_media_dependency(get_db)
+
+
 def insert_asset(
     asset_id,
     filename,
     media_type,
     storage_uri,
-    size
+    size,
+    owner_id
 ):
     with get_db() as conn:
         conn.execute(
@@ -80,16 +86,18 @@ def insert_asset(
                 media_type,
                 storage_uri,
                 size_bytes,
-                status
+                status,
+                owner_id
             )
-            VALUES (%s, %s, %s, %s, %s, 'pending')
+            VALUES (%s, %s, %s, %s, %s, 'pending', %s)
             """,
             (
                 asset_id,
                 filename,
                 media_type,
                 storage_uri,
-                size
+                size,
+                owner_id
             )
         )
 
@@ -110,10 +118,8 @@ def mark_upload_failed(asset_id):
 
 
 @app.get("/", include_in_schema=False)
-def dashboard():
-    return FileResponse(
-        BASE_DIR / "templates" / "index.html"
-    )
+def dashboard(request: Request):
+    return dashboard_response(get_db, request, BASE_DIR)
 
 
 @app.get("/health")
@@ -135,7 +141,7 @@ def health():
 
 
 @app.post("/assets/upload", status_code=202)
-def upload_asset(file: UploadFile = File(...)):
+def upload_asset(file: UploadFile = File(...), user=Depends(media_user)):
 
     extension = Path(
         file.filename or ""
@@ -202,7 +208,8 @@ def upload_asset(file: UploadFile = File(...)):
                     file.filename,
                     file.content_type,
                     storage_uri,
-                    size
+                    size,
+                    user["id"]
                 )
 
                 try:
@@ -236,7 +243,8 @@ def upload_asset(file: UploadFile = File(...)):
                     file.filename,
                     file.content_type,
                     storage_uri,
-                    size
+                    size,
+                    user["id"]
                 )
 
     except HTTPException:
@@ -262,7 +270,7 @@ def upload_asset(file: UploadFile = File(...)):
 
 
 @app.get("/assets")
-def list_assets():
+def list_assets(user=Depends(media_user)):
 
     with get_db() as conn:
         assets = conn.execute(
@@ -279,16 +287,37 @@ def list_assets():
                 created_at,
                 updated_at
             FROM assets
+            WHERE owner_id = %s
             ORDER BY created_at DESC
-            """
+            """,
+            (user["id"],)
         ).fetchall()
 
     return assets
 
 from search_api import create_search_router
 
-app.include_router(create_search_router(get_db))
+app.include_router(create_search_router(get_db, media_user))
 
 from search_api import create_image_search_router
 
-app.include_router(create_image_search_router(get_db))
+app.include_router(create_image_search_router(get_db, media_user))
+
+from auth_registration import create_registration_router
+app.include_router(create_registration_router(get_db))
+
+
+
+from auth_login import create_login_router
+app.include_router(create_login_router(get_db))
+
+
+
+from auth_reset import create_reset_router
+app.include_router(create_reset_router(get_db))
+
+
+
+from auth_admin import create_admin_router
+app.include_router(create_admin_router(get_db))
+app.include_router(create_pages_router(get_db, BASE_DIR))

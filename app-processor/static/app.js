@@ -103,7 +103,7 @@ async function loadAssets() {
     refreshing = true;
 
     try {
-        const response = await fetch("/assets", {
+        const response = await window.svFetch("/assets", {
             cache: "no-store"
         });
 
@@ -149,7 +149,7 @@ form.addEventListener("submit", async (event) => {
     message.textContent = "Uploading asset...";
 
     try {
-        const response = await fetch("/assets/upload", {
+        const response = await window.svFetch("/assets/upload", {
             method: "POST",
             body: data
         });

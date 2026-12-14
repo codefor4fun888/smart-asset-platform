@@ -8,6 +8,11 @@ from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[2]
 
+OWNER = "00000000-0000-4000-8000-000000000001"
+
+def fake_identity():
+    return {"id": OWNER}
+
 PNG_DATA = b"\x89PNG\r\n\x1a\n" + b"mock image"
 
 
@@ -55,7 +60,7 @@ def client(search, database):
 
     app = FastAPI()
     app.include_router(
-        search.create_search_router(get_db)
+        search.create_search_router(get_db, fake_identity)
     )
 
     return TestClient(app)
@@ -67,7 +72,7 @@ def image_client(search, database):
 
     app = FastAPI()
     app.include_router(
-        search.create_image_search_router(get_db)
+        search.create_image_search_router(get_db, fake_identity)
     )
 
     return TestClient(app)
@@ -84,7 +89,7 @@ def test_text_vector_search(search, database):
         get_db,
         [0.1] * 768,
         "text",
-        10
+        10, owner_id=OWNER
     )
 
     assert len(results) == 2
@@ -95,6 +100,8 @@ def test_text_vector_search(search, database):
 
     assert "text_embedding <=>" in sql
     assert "ORDER BY distance ASC" in sql
+    assert "WHERE owner_id = %s" in sql
+    assert conn.execute.call_args.args[1][1] == OWNER
 
 
 def test_multimodal_vector_search(search, database):
@@ -104,7 +111,7 @@ def test_multimodal_vector_search(search, database):
         get_db,
         [0.1] * 1408,
         "multimodal",
-        10
+        10, owner_id=OWNER
     )
 
     assert len(results) == 2
@@ -112,6 +119,8 @@ def test_multimodal_vector_search(search, database):
     sql = conn.execute.call_args.args[0]
 
     assert "multimodal_embedding <=>" in sql
+    assert "WHERE owner_id = %s" in sql
+    assert conn.execute.call_args.args[1][1] == OWNER
 
 
 def test_invalid_dimensions(search, database):
@@ -121,7 +130,7 @@ def test_invalid_dimensions(search, database):
         search.search_vectors(
             get_db,
             [0.1] * 100,
-            "text"
+            "text", owner_id=OWNER
         )
 
 
@@ -132,7 +141,7 @@ def test_invalid_mode(search, database):
         search.search_vectors(
             get_db,
             [0.1] * 768,
-            "invalid"
+            "invalid", owner_id=OWNER
         )
 
 
@@ -145,7 +154,7 @@ def test_invalid_limit(search, database, limit):
             get_db,
             [0.1] * 768,
             "text",
-            limit
+            limit, owner_id=OWNER
         )
 
 
@@ -157,7 +166,7 @@ def test_empty_results(search, database):
     results = search.search_vectors(
         get_db,
         [0.1] * 768,
-        "text"
+        "text", owner_id=OWNER
     )
 
     assert results == []
@@ -431,3 +440,9 @@ def test_image_search_api_error(
     )
 
     assert response.status_code == expected
+
+def test_missing_owner_rejected(search, database):
+    get_db, conn = database
+    with pytest.raises(ValueError, match="owner required"):
+        search.search_vectors(get_db,[0.1]*768,"text",owner_id=None)
+    conn.execute.assert_not_called()

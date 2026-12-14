@@ -9,7 +9,8 @@ from fastapi import (
     HTTPException,
     File,
     UploadFile,
-    Query
+    Query,
+    Depends
 )
 
 from pydantic import BaseModel, Field
@@ -41,7 +42,9 @@ class SearchRequest(BaseModel):
 # DATABASE VECTOR SEARCH
 # ==========================================
 
-def search_vectors(get_db, vector, mode, limit=10):
+def search_vectors(get_db, vector, mode, limit=10, *, owner_id):
+    if owner_id is None:
+        raise ValueError("Asset owner required")
     columns = {
         "text": ("text_embedding", 768),
         "multimodal": ("multimodal_embedding", 1408)
@@ -68,7 +71,7 @@ def search_vectors(get_db, vector, mode, limit=10):
             created_at,
             {column} <=> %s::vector AS distance
         FROM assets
-        WHERE status = 'done'
+        WHERE owner_id = %s AND status = 'done'
         AND {column} IS NOT NULL
         ORDER BY distance ASC
         LIMIT %s
@@ -77,7 +80,7 @@ def search_vectors(get_db, vector, mode, limit=10):
     with get_db() as conn:
         rows = conn.execute(
             sql,
-            (str(vector), limit)
+            (str(vector), owner_id, limit)
         ).fetchall()
 
     results = []
@@ -100,11 +103,11 @@ def search_vectors(get_db, vector, mode, limit=10):
 # TEXT SEARCH API
 # ==========================================
 
-def create_search_router(get_db):
+def create_search_router(get_db, media_user):
     router = APIRouter()
 
     @router.post("/assets/search")
-    def semantic_search(request: SearchRequest):
+    def semantic_search(request: SearchRequest, user=Depends(media_user)):
 
         if os.getenv("ENV_MODE", "local") != "cloud":
             raise HTTPException(
@@ -133,7 +136,7 @@ def create_search_router(get_db):
                 get_db,
                 vector,
                 request.mode,
-                request.limit
+                request.limit, owner_id=user["id"]
             )
 
             return {
@@ -169,13 +172,14 @@ def create_search_router(get_db):
 # CROSS-MODAL IMAGE SEARCH API
 # ==========================================
 
-def create_image_search_router(get_db):
+def create_image_search_router(get_db, media_user):
     router = APIRouter()
 
     @router.post("/assets/search/image")
     def image_search(
         file: UploadFile = File(...),
-        limit: int = Query(default=10, ge=1, le=50)
+        limit: int = Query(default=10, ge=1, le=50),
+        user=Depends(media_user)
     ):
 
         if os.getenv("ENV_MODE", "local") != "cloud":
@@ -248,7 +252,7 @@ def create_image_search_router(get_db):
                 get_db,
                 vector,
                 "multimodal",
-                limit
+                limit, owner_id=user["id"]
             )
 
             return {
