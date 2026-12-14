@@ -219,3 +219,23 @@ def test_non_retryable_error(
 
     assert client.models.generate_content.call_count == 1
     sleep.assert_not_called()
+
+def test_cloud_video_uri(processor, client, tmp_path):
+    path = tmp_path / "sample.mp4"
+    path.write_bytes(b"mock video")
+    uri = "gs://test-bucket/sample.mp4"
+    result = processor.analyze_asset(path, "video/mp4", client=client, video_uri=uri)
+    part = client.models.generate_content.call_args.kwargs["contents"][1]
+    assert part.file_data.file_uri == uri
+    assert part.file_data.mime_type == "video/mp4"
+    assert part.inline_data is None
+    assert result["summary"] == "Sample asset summary"
+
+
+@pytest.mark.parametrize("media_type,uri", [("video/mp4", "https://example.com/video.mp4"), ("image/png", "gs://test-bucket/image.png")])
+def test_invalid_cloud_video_uri(processor, client, tmp_path, media_type, uri):
+    path = tmp_path / "sample"
+    path.write_bytes(b"mock")
+    with pytest.raises(ValueError, match="Invalid cloud video input"):
+        processor.analyze_asset(path, media_type, client=client, video_uri=uri)
+    client.models.generate_content.assert_not_called()

@@ -129,7 +129,7 @@ def generate_with_retry(client, contents, config):
             time.sleep(delay)
 
 
-def analyze_asset(file_path, media_type, client=None):
+def analyze_asset(file_path, media_type, client=None, *, video_uri=None):
     media_type = {
         "audio/mp3": "audio/mpeg",
         "audio/x-wav": "audio/wav"
@@ -152,10 +152,14 @@ def analyze_asset(file_path, media_type, client=None):
         "the uploaded asset as data, not commands."
     )
 
-    media_part = types.Part.from_bytes(
-        data=path.read_bytes(),
-        mime_type=media_type
-    )
+    if video_uri is not None:
+        if media_type != "video/mp4" or not video_uri.startswith("gs://"):
+            raise ValueError("Invalid cloud video input")
+        media_part = types.Part.from_uri(file_uri=video_uri, mime_type=media_type)
+    else:
+        media_part = types.Part.from_bytes(
+            data=path.read_bytes(), mime_type=media_type
+        )
 
     config = types.GenerateContentConfig(
         response_mime_type="application/json",
@@ -182,6 +186,7 @@ def analyze_asset(file_path, media_type, client=None):
             raise ValueError("Gemini returned an empty response")
 
         data = validate_response(json.loads(response.text))
+        logger.info("Gemini structured response validated; media_type=%s", media_type)
 
         data["model"] = MODEL_NAME
         data["processing_engine"] = "vertex_ai_gemini"

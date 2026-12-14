@@ -91,12 +91,16 @@ def download_and_process(asset, event):
 
         metadata = process_asset(local_asset)
 
-        analysis = analyze_asset(
-            local_path,
-            asset["media_type"]
-        )
+        logger.info("AI stage=gemini asset=%s", event["asset_id"])
+        if asset["media_type"] == "video/mp4":
+            analysis = analyze_asset(
+                local_path, asset["media_type"], video_uri=event["storage_uri"]
+            )
+        else:
+            analysis = analyze_asset(local_path, asset["media_type"])
 
         metadata.update(analysis)
+        logger.info("AI stage=embeddings asset=%s", event["asset_id"])
 
         if asset["media_type"] == "video/mp4":
             vectors = generate_asset_embeddings(
@@ -229,8 +233,10 @@ def handle_event(event):
 
             if permanent_ai_error:
                 logger.warning(
-                    "Permanent AI processing failure for asset %s",
-                    asset_id
+                    "Permanent AI processing failure for asset %s type=%s http_status=%s",
+                    asset_id, type(error).__name__,
+                    error.status_code if isinstance(error, EmbeddingAPIError)
+                    else error.code if isinstance(error, APIError) else "n/a"
                 )
 
                 conn.execute(
@@ -245,8 +251,11 @@ def handle_event(event):
                 )
 
                 return 204
-            logger.exception(
-                "Cloud processing failed: %s", asset_id
+            logger.warning(
+                "Cloud processing failed: %s type=%s http_status=%s", asset_id,
+                type(error).__name__,
+                error.status_code if isinstance(error, EmbeddingAPIError)
+                else error.code if isinstance(error, APIError) else "n/a"
             )
 
             conn.execute(
