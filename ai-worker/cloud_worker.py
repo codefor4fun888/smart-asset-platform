@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 app = FastAPI(title="SmartVault Cloud Worker")
 
 ALLOWED_EXTENSIONS = {
-    ".jpg", ".jpeg", ".png", ".pdf", ".mp3", ".wav"
+    ".jpg", ".jpeg", ".png", ".pdf", ".mp3", ".wav", ".mp4"
 }
 
 
@@ -98,11 +98,15 @@ def download_and_process(asset, event):
 
         metadata.update(analysis)
 
-        vectors = generate_asset_embeddings(
-            local_path,
-            asset["media_type"],
-            metadata
-        )
+        if asset["media_type"] == "video/mp4":
+            vectors = generate_asset_embeddings(
+                local_path, asset["media_type"], metadata,
+                video_uri=event["storage_uri"]
+            )
+        else:
+            vectors = generate_asset_embeddings(
+                local_path, asset["media_type"], metadata
+            )
 
         metadata.update(vectors)
         metadata["processing_mode"] = "cloud"

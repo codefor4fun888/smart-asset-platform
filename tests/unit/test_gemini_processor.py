@@ -50,7 +50,8 @@ def client(valid_response):
     ("application/pdf", ".pdf"),
     ("audio/mpeg", ".mp3"),
     ("audio/wav", ".wav"),
-    ("audio/x-wav", ".wav")
+    ("audio/x-wav", ".wav"),
+    ("video/mp4", ".mp4")
 ])
 def test_supported_media(
     processor, client, tmp_path, media_type, extension
@@ -73,6 +74,8 @@ def test_supported_media(
     )
 
     assert arguments["model"] == processor.MODEL_NAME
+    expected_mime = "audio/wav" if media_type == "audio/x-wav" else media_type
+    assert arguments["contents"][1].inline_data.mime_type == expected_mime
     assert arguments["config"].response_mime_type == (
         "application/json"
     )

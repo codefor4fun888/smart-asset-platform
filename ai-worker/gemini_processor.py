@@ -33,6 +33,11 @@ PROMPTS = {
     "audio/wav": (
         "Transcribe the spoken audio accurately, summarize "
         "the conversation, and extract relevant keywords."
+    ),
+    "video/mp4": (
+        "Describe the video scenes, visible objects, actions and changes over time. "
+        "Summarize the video, extract relevant visual and spoken keywords, and "
+        "transcribe any intelligible speech. If there is no speech, leave transcription empty."
     )
 }
 

@@ -199,6 +199,33 @@ def embed_image(file_path, media_type, session=None):
     )
 
 
+def embed_video(video_uri, session=None):
+    """Mean-pool native video segment embeddings in the existing 1408-D space.
+
+    The provider embeds at most the first 120 seconds starting at offset zero.
+    The URI is supplied by the validated GCS event, not by a browser or AI output.
+    """
+    if not isinstance(video_uri, str) or not video_uri.startswith("gs://"):
+        raise ValueError("A GCS video URI is required")
+
+    result = predict(MULTIMODAL_MODEL, {
+        "instances": [{"video": {
+            "gcsUri": video_uri,
+            "videoSegmentConfig": {"startOffsetSec": 0, "intervalSec": 16}
+        }}]
+    }, session)
+    segments = result.get("videoEmbeddings")
+    if not isinstance(segments, list) or not segments:
+        raise ValueError("No video embedding segments returned")
+    vectors = []
+    for segment in segments:
+        if not isinstance(segment, dict):
+            raise ValueError("Invalid video embedding segment")
+        vectors.append(validate_vector(segment.get("embedding"), MULTIMODAL_DIMENSIONS))
+    pooled = [math.fsum(column) / len(vectors) for column in zip(*vectors)]
+    return validate_vector(pooled, MULTIMODAL_DIMENSIONS)
+
+
 def build_asset_text(metadata):
     parts = [
         metadata.get("summary", ""),
@@ -214,7 +241,7 @@ def build_asset_text(metadata):
 
 
 def generate_asset_embeddings(
-    file_path, media_type, metadata, session=None
+    file_path, media_type, metadata, session=None, *, video_uri=None
 ):
     asset_text = build_asset_text(metadata)
 
@@ -230,6 +257,9 @@ def generate_asset_embeddings(
             session=session
         )
 
+    elif media_type == "video/mp4":
+        multimodal_vector = embed_video(video_uri, session=session)
+
     else:
         short_description = (
             metadata.get("summary")
@@ -242,7 +272,11 @@ def generate_asset_embeddings(
             session=session
         )
 
-    return {
+    result = {
         "text_embedding": text_vector,
         "multimodal_embedding": multimodal_vector
     }
+    if media_type == "video/mp4":
+        result["multimodal_embedding_source"] = "native_video_segment_mean"
+        result["multimodal_embedding_max_seconds"] = 120
+    return result

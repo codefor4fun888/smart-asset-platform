@@ -10,6 +10,7 @@ from psycopg.rows import dict_row
 from fastapi import FastAPI, File, UploadFile, HTTPException, Depends, Request
 from auth_pages import create_pages_router, dashboard_response
 from auth_media import create_media_dependency
+from media_validation import has_mp4_signature
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -41,6 +42,7 @@ ALLOWED_TYPES = {
     "audio/mpeg": {".mp3"},
     "audio/wav": {".wav"},
     "audio/x-wav": {".wav"},
+    "video/mp4": {".mp4"},
 }
 
 
@@ -199,6 +201,11 @@ def upload_asset(file: UploadFile = File(...), user=Depends(media_user)):
                     status_code=400,
                     detail="Empty files are not allowed"
                 )
+
+            # Check the MP4 container signature before storing or queueing it.
+            # Full codec decoding is performed by the cloud AI service.
+            if file.content_type == "video/mp4" and not has_mp4_signature(temporary_path):
+                raise HTTPException(status_code=415, detail="Invalid MP4 container")
 
             if mode == "cloud":
 

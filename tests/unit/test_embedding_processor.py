@@ -299,3 +299,32 @@ def test_permanent_api_error(processor, session):
         processor.embed_text("Test", session=session)
 
     assert session.post.call_count == 1
+
+def test_native_video_embedding(processor, session):
+    session.post.return_value = mock_response(200, {"videoEmbeddings": [
+        {"embedding": [0.1] * 1408}, {"embedding": [0.3] * 1408}
+    ]})
+    result = processor.embed_video("gs://test-bucket/clip.mp4", session=session)
+    assert result == pytest.approx([0.2] * 1408)
+    payload = session.post.call_args.kwargs["json"]
+    assert payload["instances"][0]["video"]["gcsUri"] == "gs://test-bucket/clip.mp4"
+    assert payload["instances"][0]["video"]["videoSegmentConfig"]["startOffsetSec"] == 0
+    assert "multimodalembedding@001:predict" in session.post.call_args.args[0]
+
+
+@pytest.mark.parametrize("segments", [[], [{"embedding": [0.1] * 5}], [{"embedding": [0.0] * 1408}]])
+def test_bad_video_embedding(processor, session, segments):
+    session.post.return_value = mock_response(200, {"videoEmbeddings": segments})
+    with pytest.raises(ValueError):
+        processor.embed_video("gs://test-bucket/clip.mp4", session=session)
+
+
+def test_generate_video_embeddings(processor, monkeypatch):
+    monkeypatch.setattr(processor, "embed_text", MagicMock(return_value=[0.1] * 768))
+    video = MagicMock(return_value=[0.2] * 1408)
+    monkeypatch.setattr(processor, "embed_video", video)
+    result = processor.generate_asset_embeddings("clip.mp4", "video/mp4", {"summary": "Shapes"}, video_uri="gs://test-bucket/clip.mp4")
+    video.assert_called_once_with("gs://test-bucket/clip.mp4", session=None)
+    assert len(result["text_embedding"]) == 768
+    assert len(result["multimodal_embedding"]) == 1408
+    assert result["multimodal_embedding_source"] == "native_video_segment_mean"
