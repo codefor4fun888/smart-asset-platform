@@ -56,6 +56,8 @@ function renderSearchResults(results) {
             tags
         );
 
+        const mediaButton = window.svMediaButton(asset);
+        if (mediaButton) card.appendChild(mediaButton);
         searchResults.appendChild(card);
     }
 }

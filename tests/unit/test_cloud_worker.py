@@ -96,7 +96,10 @@ def test_invalid_event(worker, payload, field, value):
 
 
 
-def test_download_and_process(worker, event, monkeypatch):
+@pytest.mark.parametrize("media_type", ["image/png", "video/mp4"])
+def test_download_and_process(worker, event, monkeypatch, media_type):
+    if media_type == "video/mp4":
+        event = dict(event, object_name=f"{ASSET_ID}.mp4", storage_uri=f"gs://{BUCKET}/{ASSET_ID}.mp4")
     client = MagicMock()
     blob = client.bucket.return_value.blob.return_value
 
@@ -148,8 +151,8 @@ def test_download_and_process(worker, event, monkeypatch):
 
     metadata = worker.download_and_process(
         {
-            "original_name": "test.png",
-            "media_type": "image/png"
+            "original_name": "test.mp4" if media_type == "video/mp4" else "test.png",
+            "media_type": media_type
         },
         event
     )
@@ -164,6 +167,10 @@ def test_download_and_process(worker, event, monkeypatch):
     processor.assert_called_once()
     analyzer.assert_called_once()
     embedder.assert_called_once()
+    if media_type == "video/mp4":
+        assert embedder.call_args.kwargs["video_uri"] == event["storage_uri"]
+    else:
+        assert not embedder.call_args.kwargs
     assert len(metadata["text_embedding"]) == 768
     assert len(metadata["multimodal_embedding"]) == 1408
     blob.download_to_filename.assert_called_once()
@@ -383,3 +390,7 @@ def test_embedding_api_error(
         assert "status = 'failed'" in sql
     else:
         assert "status = 'pending'" in sql
+
+def test_valid_video_event(worker, payload):
+    payload["message"]["attributes"]["objectId"] = f"{ASSET_ID}.mp4"
+    assert worker.parse_event(payload, BUCKET)["asset_id"] == ASSET_ID
