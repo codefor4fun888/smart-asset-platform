@@ -1,4 +1,4 @@
-﻿# SmartVault AI
+# SmartVault AI
 
 ## CIS3100 Final Project - Temple University
 
@@ -221,4 +221,3 @@ The December 14, 2026 audit confirmed:
 
 See PROJECT_STATUS.md for detailed verification results and
 documented limitations.
-

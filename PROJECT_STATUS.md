@@ -1,4 +1,4 @@
-﻿# SmartVault AI - Project Completion Tracker
+# SmartVault AI - Project Completion Tracker
 
 Deadline: December 15, 2026
 Current phase: Phase 7 - Final Rubric Audit
@@ -231,4 +231,3 @@ Verified production application commit: be0625a
   Its exact HTTP error code was not captured.
 - Unsupported file-type rejection is covered by automated tests.
 - Final audit branch and submission commit require a fresh secret scan.
-
