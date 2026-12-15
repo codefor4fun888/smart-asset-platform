@@ -19,7 +19,7 @@ from google.genai import types, errors
 
 logger = logging.getLogger(__name__)
 
-MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+MODEL_NAME = os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")
 MAX_ATTEMPTS = 3
 
 PROMPTS = {
