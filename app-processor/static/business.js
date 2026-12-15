@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
     "use strict";
 
     const byId = id => document.getElementById(id);
@@ -55,7 +55,7 @@
         if (!expenses.length) {
             const row = table.insertRow();
             const cell = row.insertCell();
-            cell.colSpan = 7;
+            cell.colSpan = 11;
             cell.textContent = "No receipts processed yet.";
             return;
         }
@@ -67,7 +67,11 @@
                 expense.merchant ?? "Unknown",
                 expense.transaction_date ?? "Unknown",
                 expense.category ?? "Other",
+                expense.subtotal ?? "--",
                 expense.tax ?? "--",
+                expense.tip ?? "--",
+                expense.fees ?? "--",
+                expense.discount ?? "--",
                 expense.total ?? "--",
                 expense.currency ?? "--"
             ];

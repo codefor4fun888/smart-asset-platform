@@ -1,4 +1,4 @@
-﻿"""Validation for AI-extracted financial receipt metadata."""
+"""Validation for AI-extracted financial receipt metadata."""
 
 import re
 from datetime import date
@@ -31,6 +31,9 @@ RECEIPT_SCHEMA = {
         "transaction_date": {"type": "STRING"},
         "subtotal": {"type": "STRING"},
         "tax": {"type": "STRING"},
+        "tip": {"type": "STRING"},
+        "fees": {"type": "STRING"},
+        "discount": {"type": "STRING"},
         "total": {"type": "STRING"},
         "currency": {"type": "STRING"},
         "category": {
@@ -44,6 +47,9 @@ RECEIPT_SCHEMA = {
         "transaction_date",
         "subtotal",
         "tax",
+        "tip",
+        "fees",
+        "discount",
         "total",
         "currency",
         "category",
@@ -53,7 +59,15 @@ RECEIPT_SCHEMA = {
 RECEIPT_PROMPT = """
 Determine whether this document is a financial receipt or invoice.
 If so, extract the merchant, transaction date, subtotal, tax,
-total, currency, and expense category.
+tip, fees, discount, total, currency, and expense category.
+
+Extract tips and gratuities separately from service fees.
+Extract discounts as positive amounts that reduce the total.
+Use 0.00 for adjustments confirmed absent from the receipt.
+Use empty strings for adjustment amounts that are unclear.
+Do not double-count adjustments already included in the subtotal.
+Do not infer an adjustment merely to make the total balance.
+The expected calculation is subtotal + tax + tip + fees - discount.
 
 Use YYYY-MM-DD for dates.
 Use decimal strings without currency symbols for amounts.
@@ -138,6 +152,17 @@ def validate_receipt(data):
     )
 
     warnings = []
+    adjustments = {}
+
+    for field in ("tip", "fees", "discount"):
+        if field not in data:
+            # Compatibility with legacy extraction responses.
+            adjustments[field] = "0.00"
+        else:
+            adjustments[field] = normalize_amount(data[field])
+
+            if adjustments[field] is None:
+                warnings.append(f"Missing or invalid {field}")
 
     if not merchant:
         warnings.append("Missing merchant")
@@ -151,13 +176,32 @@ def validate_receipt(data):
     if currency is None:
         warnings.append("Unknown currency")
 
-    if all(value is not None for value in (subtotal, tax, total)):
-        difference = abs(
-            Decimal(subtotal) + Decimal(tax) - Decimal(total)
+    if subtotal is None:
+        warnings.append("Missing or invalid subtotal")
+
+    if tax is None:
+        warnings.append("Missing or invalid tax")
+
+    amounts = (
+        subtotal, tax, total,
+        adjustments["tip"],
+        adjustments["fees"],
+        adjustments["discount"],
+    )
+
+    if all(value is not None for value in amounts):
+        expected = (
+            Decimal(subtotal)
+            + Decimal(tax)
+            + Decimal(adjustments["tip"])
+            + Decimal(adjustments["fees"])
+            - Decimal(adjustments["discount"])
         )
 
-        if difference > Decimal("0.01"):
-            warnings.append("Subtotal and tax do not match total")
+        if abs(expected - Decimal(total)) > Decimal("0.01"):
+            warnings.append(
+                "Subtotal, tax and adjustments do not match total"
+            )
 
     return {
         "is_receipt": True,
@@ -165,6 +209,9 @@ def validate_receipt(data):
         "transaction_date": transaction_date,
         "subtotal": subtotal,
         "tax": tax,
+        "tip": adjustments["tip"],
+        "fees": adjustments["fees"],
+        "discount": adjustments["discount"],
         "total": total,
         "currency": currency,
         "category": category,

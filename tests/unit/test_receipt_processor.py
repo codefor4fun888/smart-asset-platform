@@ -1,4 +1,4 @@
-﻿import sys
+import sys
 from pathlib import Path
 
 import pytest
@@ -97,7 +97,7 @@ def test_financial_mismatch():
     result = validate_receipt(data)
 
     assert result["needs_review"] is True
-    assert "Subtotal and tax do not match total" in result["validation_warnings"]
+    assert "Subtotal, tax and adjustments do not match total" in result["validation_warnings"]
 
 
 def test_invalid_category():
@@ -137,3 +137,75 @@ def test_sensitive_fields_not_retained():
     result = validate_receipt(data)
 
     assert "card_number" not in result
+
+@pytest.mark.parametrize("subtotal,tax,tip,fees,discount,total", [
+    ("21.45", "1.77", "3.00", "0.00", "0.00", "26.22"),
+    ("100.00", "8.00", "0.00", "5.00", "0.00", "113.00"),
+    ("100.00", "7.20", "0.00", "0.00", "10.00", "97.20"),
+    ("100.00", "8.00", "15.00", "5.00", "10.00", "118.00"),
+    ("45.00", "3.60", "0.00", "0.00", "0.00", "48.60"),
+])
+def test_financial_adjustments(
+    subtotal, tax, tip, fees, discount, total
+):
+    data = sample_receipt()
+    data.update(
+        subtotal=subtotal,
+        tax=tax,
+        tip=tip,
+        fees=fees,
+        discount=discount,
+        total=total,
+    )
+
+    result = validate_receipt(data)
+
+    assert result["needs_review"] is False
+    assert result["tip"] == tip
+    assert result["fees"] == fees
+    assert result["discount"] == discount
+    assert result["total"] == total
+
+
+@pytest.mark.parametrize("field", ["tip", "fees", "discount"])
+@pytest.mark.parametrize("value", ["-3.00", "NaN", "", None])
+def test_invalid_adjustments(field, value):
+    data = sample_receipt()
+    data[field] = value
+
+    result = validate_receipt(data)
+
+    assert result["needs_review"] is True
+    assert result[field] is None
+
+
+def test_adjusted_total_mismatch():
+    data = sample_receipt()
+    data.update(tip="3.00", total="99.00")
+
+    result = validate_receipt(data)
+
+    assert result["needs_review"] is True
+
+
+def test_legacy_receipt_compatibility():
+    result = validate_receipt(sample_receipt())
+
+    assert result["tip"] == "0.00"
+    assert result["fees"] == "0.00"
+    assert result["discount"] == "0.00"
+    assert result["needs_review"] is False
+
+
+def test_missing_subtotal_requires_review():
+    data = sample_receipt()
+    data["subtotal"] = ""
+
+    assert validate_receipt(data)["needs_review"] is True
+
+
+def test_missing_tax_requires_review():
+    data = sample_receipt()
+    data["tax"] = ""
+
+    assert validate_receipt(data)["needs_review"] is True
