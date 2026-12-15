@@ -276,3 +276,63 @@ def test_csv_export():
 
     assert rows[0]["merchant"] == "'=1+1"
     assert rows[0]["total"] == "48.60"
+
+def test_adjustment_fields_in_api_and_csv():
+    row = make_row("Bean & Brew Cafe")
+
+    row["receipt"].update({
+        "subtotal": "21.45",
+        "tax": "1.77",
+        "tip": "3.00",
+        "fees": "0.00",
+        "discount": "0.00",
+        "total": "26.22",
+    })
+
+    get_db, _ = make_db([row])
+    client = make_client(get_db)
+
+    headers = {"Authorization": "Bearer user-a"}
+
+    response = client.get(
+        "/business/expenses", headers=headers
+    )
+
+    assert response.status_code == 200
+
+    expense = response.json()[0]
+
+    assert expense["tip"] == "3.00"
+    assert expense["fees"] == "0.00"
+    assert expense["discount"] == "0.00"
+    assert expense["total"] == "26.22"
+
+    response = client.get(
+        "/business/summary", headers=headers
+    )
+
+    assert response.json()["totals"][0]["total"] == "26.22"
+
+    response = client.get(
+        "/business/export.csv", headers=headers
+    )
+
+    assert response.status_code == 200
+
+    exported = list(
+        csv.DictReader(io.StringIO(response.text))
+    )[0]
+
+    assert exported["tip"] == "3.00"
+    assert exported["fees"] == "0.00"
+    assert exported["discount"] == "0.00"
+
+
+def test_legacy_adjustments_remain_unknown():
+    get_db, _ = make_db([make_row()])
+
+    expense = load_expenses(get_db, "user-a")[0]
+
+    assert expense["tip"] is None
+    assert expense["fees"] is None
+    assert expense["discount"] is None

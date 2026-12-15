@@ -1,4 +1,4 @@
-﻿"""Authenticated SmartVault Business expense management."""
+"""Authenticated SmartVault Business expense management."""
 
 import csv
 import io
@@ -71,6 +71,9 @@ def load_expenses(get_db, owner_id):
             "transaction_date": receipt.get("transaction_date"),
             "subtotal": receipt.get("subtotal"),
             "tax": receipt.get("tax"),
+            "tip": receipt.get("tip"),
+            "fees": receipt.get("fees"),
+            "discount": receipt.get("discount"),
             "total": receipt.get("total"),
             "currency": receipt.get("currency"),
             "category": receipt.get("category", "Other"),
@@ -164,6 +167,9 @@ def create_expense_router(get_db, media_user):
             "transaction_date",
             "subtotal",
             "tax",
+            "tip",
+            "fees",
+            "discount",
             "total",
             "currency",
             "category",
