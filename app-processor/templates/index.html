@@ -15,6 +15,9 @@
     <script src="/static/app.js" defer></script>
     <script src="/static/search.js" defer></script>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+
+    <link rel="stylesheet" href="/static/business.css">
+    <script src="/static/business.js" defer></script>
 </head>
 <body>
     <header class="navbar navbar-dark sv-header py-3">
@@ -131,6 +134,77 @@
                 </div>
                 <p id="sv-search-status" role="status"></p>
                 <div id="sv-search-results"></div>
+            </div>
+        </section>
+
+
+        <section id="business-panel" class="card shadow-sm mb-4">
+            <div class="card-body p-3 p-md-4">
+                <div class="business-heading">
+                    <div>
+                        <span class="business-eyebrow">FINANCIAL INTELLIGENCE</span>
+                        <h2 class="h4">SmartVault Business</h2>
+                        <p class="text-body-secondary">
+                            Upload receipts or invoices using the existing
+                            asset uploader to automatically extract expenses.
+                        </p>
+                    </div>
+                    <div class="business-actions">
+                        <button id="business-refresh"
+                                class="btn btn-outline-primary"
+                                type="button">Refresh expenses</button>
+                        <button id="business-export"
+                                class="btn btn-primary"
+                                type="button">Export CSV</button>
+                    </div>
+                </div>
+
+                <p id="business-status" role="status"></p>
+
+                <div class="business-stats">
+                    <div class="business-stat">
+                        <span>Receipts processed</span>
+                        <strong id="business-count">0</strong>
+                    </div>
+                    <div class="business-stat">
+                        <span>Included expenses</span>
+                        <strong id="business-included">0</strong>
+                    </div>
+                    <div class="business-stat">
+                        <span>Needs review</span>
+                        <strong id="business-review">0</strong>
+                    </div>
+                    <div class="business-stat">
+                        <span>Total spending</span>
+                        <div id="business-totals">--</div>
+                    </div>
+                </div>
+
+                <h3 class="h5 mt-4">Spending by category</h3>
+                <div id="business-categories"></div>
+
+                <h3 class="h5 mt-4">Expense records</h3>
+                <p class="text-body-secondary small">
+                    AI-extracted values may require verification.
+                    Flagged receipts are excluded from spending totals.
+                </p>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Merchant</th>
+                                <th>Date</th>
+                                <th>Category</th>
+                                <th>Tax</th>
+                                <th>Total</th>
+                                <th>Currency</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="business-rows"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
 

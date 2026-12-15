@@ -11,6 +11,13 @@ ROOT = Path(__file__).resolve().parents[2]
 
 @pytest.fixture
 def processor():
+    import sys
+
+    worker_path = str(ROOT / "ai-worker")
+
+    if worker_path not in sys.path:
+        sys.path.insert(0, worker_path)
+
     spec = importlib.util.spec_from_file_location(
         "gemini_processor",
         ROOT / "ai-worker" / "gemini_processor.py"
@@ -239,3 +246,93 @@ def test_invalid_cloud_video_uri(processor, client, tmp_path, media_type, uri):
     with pytest.raises(ValueError, match="Invalid cloud video input"):
         processor.analyze_asset(path, media_type, client=client, video_uri=uri)
     client.models.generate_content.assert_not_called()
+
+def test_receipt_extraction(processor, client, tmp_path):
+    import json
+
+    path = tmp_path / "receipt.png"
+    path.write_bytes(b"mock receipt")
+
+    client.models.generate_content.return_value.text = json.dumps({
+        "summary": "Office supply receipt",
+        "description": "Receipt for office supplies",
+        "tags": ["receipt"],
+        "keywords": ["office supplies"],
+        "transcription": "",
+        "receipt": {
+            "is_receipt": True,
+            "merchant": "Demo Office Supplies",
+            "transaction_date": "2026-12-14",
+            "subtotal": "45.00",
+            "tax": "3.60",
+            "total": "48.60",
+            "currency": "USD",
+            "category": "Office Supplies",
+        }
+    })
+
+    result = processor.analyze_asset(
+        path, "image/png", client=client
+    )
+
+    assert result["receipt"]["total"] == "48.60"
+    assert result["receipt"]["merchant"] == "Demo Office Supplies"
+    assert result["receipt"]["needs_review"] is False
+    assert result["summary"] == "Office supply receipt"
+    assert client.models.generate_content.call_count == 1
+    assert "receipt" not in processor.RESPONSE_SCHEMA["properties"]
+
+
+def test_non_receipt_media_preserved(processor, client, tmp_path):
+    import json
+
+    path = tmp_path / "landscape.png"
+    path.write_bytes(b"mock image")
+
+    client.models.generate_content.return_value.text = json.dumps({
+        "summary": "Mountain landscape",
+        "description": "Mountains and trees",
+        "tags": ["nature"],
+        "keywords": ["mountains"],
+        "transcription": "",
+        "receipt": {"is_receipt": False}
+    })
+
+    result = processor.analyze_asset(
+        path, "image/png", client=client
+    )
+
+    assert result["summary"] == "Mountain landscape"
+    assert "receipt" not in result
+
+
+def test_invalid_receipt_total_flagged(processor, client, tmp_path):
+    import json
+
+    path = tmp_path / "receipt.png"
+    path.write_bytes(b"mock receipt")
+
+    client.models.generate_content.return_value.text = json.dumps({
+        "summary": "Receipt",
+        "description": "Financial document",
+        "tags": ["receipt"],
+        "keywords": [],
+        "transcription": "",
+        "receipt": {
+            "is_receipt": True,
+            "merchant": "Demo Store",
+            "transaction_date": "2026-12-14",
+            "subtotal": "10.00",
+            "tax": "1.00",
+            "total": "50.00",
+            "currency": "USD",
+            "category": "Other"
+        }
+    })
+
+    result = processor.analyze_asset(
+        path, "image/png", client=client
+    )
+
+    assert result["receipt"]["needs_review"] is True
+    assert result["receipt"]["validation_warnings"]

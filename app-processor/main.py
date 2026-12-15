@@ -331,3 +331,10 @@ app.include_router(create_pages_router(get_db, BASE_DIR))
 
 from media_content import create_content_router
 app.include_router(create_content_router(get_db, media_user))
+
+
+from expense_api import create_expense_router
+
+app.include_router(
+    create_expense_router(get_db, media_user)
+)
