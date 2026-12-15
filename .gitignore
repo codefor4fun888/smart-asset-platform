@@ -43,3 +43,6 @@ Thumbs.db
 *.dump
 *.backup
 /evidence/
+
+# Python 3.12 regression environment
+.venv312/
